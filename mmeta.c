@@ -2,6 +2,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#include "dmstr.h"
+
 #define ID3_HEADER_BYTES 10
 #define ID3_FRAME_HEADER_BYTES 10
 
@@ -59,6 +61,7 @@ int main(int argc, char* argv[])
 
 		printf("id3_size(total): %u\n", id3_size);
 
+		printf("\n");
 
 		uint32_t now_bytes = ID3_HEADER_BYTES;
 		while(now_bytes < id3_size)
@@ -90,15 +93,132 @@ int main(int argc, char* argv[])
 			printf("frame_size: %u\n", frame_size);
 
 			jump_bytes_4meta(now_bytes + ID3_FRAME_HEADER_BYTES - 2,
-					2 + (long)frame_size,
+					2l,
 					id3_size);
 			/* jumped:
 			 * frame_flags[2]
-			 * frame content
 			 */
+
+			if(frame_id[0] == 'A'
+			&& frame_id[1] == 'P'
+			&& frame_id[2] == 'I'
+			&& frame_id[3] == 'C')
+			{
+				uint8_t apic_encoding = get_byte_4meta();
+				/* 0x00: Latin-1 (COMMON)
+				 * 0x01: UTF-16 with BOM
+				 * 0x02: UTF-16BE
+				 * 0x03: UTF-8
+				 */
+				printf("apic_encoding: %d\n", apic_encoding);
+	
+				dm_str apic_mime = {0};
+				for(char i = get_byte_4meta();
+					i != 0x00;
+					i = get_byte_4meta())
+				{
+					char tmp[2] = { i, '\0' };
+					DMS_add_cstr_after_end(&apic_mime, tmp);
+				}
+				printf("apic_mime: %s\n", apic_mime.info);
+
+				uint8_t apic_pictype = get_byte_4meta();
+				/*
+				 * 0x00: Other
+				 * 0x01: PNG icon (32px x 32px)
+				 * 0x03: Cover (Front) (COMMON)
+				 * 0x04: Cover (Back)
+				 */
+
+				printf("apic_pictype: %hd\n", apic_pictype);
+
+				dm_str apic_description = {0};
+				if(apic_encoding == 0x00u || apic_encoding == 0x03u)
+					/* Latin-1 || UTF-8 */
+				{
+					for(uint8_t i = get_byte_4meta();
+						i != 0x00u;
+						i = get_byte_4meta())
+					{
+						char tmp[2] = {(char)i, '\0'};
+						DMS_add_cstr_after_end(&apic_description, tmp);
+					}
+				}
+				else if(apic_encoding == 0x01u || apic_encoding == 0x02u)
+					/* UTF-16 things */
+				{
+					for(uint8_t i1 = get_byte_4meta(), i2 = get_byte_4meta();
+							!(i1 == 0x00u && i2 == 0x00u);
+							i1 = get_byte_4meta(), i2 = get_byte_4meta())
+					{
+						char tmp[3] = {(char)i1, (char)i2, '\0'};
+						DMS_add_cstr_after_end(&apic_description, tmp);
+					}
+				}
+				printf("apic_description: %s\n", apic_description.info);
+
+				
+				size_t apic_bytes_data = frame_size - apic_mime.len - apic_description.len - 2;
+				if(strstr(apic_mime.info, "image/jpeg"))
+				{
+					char* output_filename_img = "output.jpeg";
+					FILE* output_file_img = fopen(output_filename_img, "wb");
+					if(!output_file_img) 
+					{
+						fprintf(stderr, "ERROR: failed to output image file.\n");
+						return -1;
+					}
+					else
+					{
+						
+						unsigned char* apic_data = malloc(apic_bytes_data);
+						if(!apic_data)
+						{
+							fprintf(stderr, "ERROR: apic_data malloc failed.\n");
+							return -1;
+						}
+
+						{
+							size_t tmp = 0;
+							while(tmp < apic_bytes_data)
+							{
+								apic_data[tmp++] = get_byte_4meta();
+							}
+						}
+
+						size_t written = fwrite(apic_data, 1, apic_bytes_data, output_file_img);
+						fclose(output_file_img);
+						if( written != apic_bytes_data )
+						{
+							fprintf(stderr, "ERROR: encountered problem when writing image.\n");
+							return -1;
+						} else
+						{
+							printf("SUCCESS: output cover image into \"%s\".\n", output_filename_img);
+						}
+					}
+				}
+				else
+				{
+					jump_bytes_4meta(now_bytes + ID3_FRAME_HEADER_BYTES,
+							apic_bytes_data,
+							id3_size);
+				}
+
+			}
+			else
+			{
+				for(uint32_t i = 0; i < frame_size; i++)
+				{
+					printf("%c", (char)get_byte_4meta());
+				}
+				printf("\n");
+			}
+
 
 			now_bytes += ID3_FRAME_HEADER_BYTES + frame_size;
 
+			printf("\n");
 		}
 
 	}
