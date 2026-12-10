@@ -3,7 +3,11 @@ mmeta
 
 a simple stupid ID3 frame metadata reader written in C
 
-Currently just partly compatible with ID3v2.3.0 / ID3v2.4.0
+could:
+	1. print each metadata frame's infomation
+	2. output cover image into file
+
+(now just partly compatible with ID3v2.3.0 / ID3v2.4.0)
 
 
 Complie
@@ -21,4 +25,9 @@ $ ./mmeta [file]
 Dev TODO
 ========
 
-- Display all the meta detail, instead of just output frame_size & frame_tags
+- add cmdline options to:
+	enable/disable img output
+	control which infomation gonna to print
+- enable support more cover file format
+- automatic change output filename's extension
+- organize error infomations
