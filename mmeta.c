@@ -187,7 +187,10 @@ int main(int argc, char* argv[])
 						}
 
 						size_t written = fwrite(apic_data, 1, apic_bytes_data, output_file_img);
+
 						fclose(output_file_img);
+						free(apic_data);
+
 						if( written != apic_bytes_data )
 						{
 							fprintf(stderr, "ERROR: encountered problem when writing image.\n");
@@ -196,6 +199,7 @@ int main(int argc, char* argv[])
 						{
 							printf("SUCCESS: output cover image into \"%s\".\n", output_filename_img);
 						}
+						
 					}
 				}
 				else

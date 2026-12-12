@@ -31,3 +31,4 @@ Dev TODO
 - enable support more cover file format
 - automatic change output filename's extension
 - organize error infomations
+- auto detect metadata encoding
